@@ -9,18 +9,26 @@ permissions:
   contents: read
 
 jobs:
-  offline-preflight:
-    name: Offline preflight (${{ matrix.shell }})
+  windows-powershell:
+    name: Offline preflight (Windows PowerShell)
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shell: [powershell, pwsh]
     steps:
       - name: Check out the source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Check parsing and local history
-        shell: ${{ matrix.shell }}
+        shell: powershell
+        run: .\Test-APC.ps1
+
+  powershell-core:
+    name: Offline preflight (PowerShell 7)
+    runs-on: windows-latest
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check parsing and local history
+        shell: pwsh
         run: .\Test-APC.ps1
