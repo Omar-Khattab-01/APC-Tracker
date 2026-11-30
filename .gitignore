@@ -1,0 +1,24 @@
+# Local feed configuration and collection history
+**/data/
+**/raw/
+**/settings.json
+**/.collector.lock
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.log
+
+# Local feed responses, exports, and distribution archives
+*.pb
+*.feed
+*.feed.gz
+*.csv
+*.zip
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,168 @@
+Release 1.0.2 - APC Tracker name, seven occupancy categories, simplified sidebar
+
+APC TRACKER
+
+QUICK START
+1. Extract the entire APC-Tracker-1.0.2.zip to a writable local folder on the
+   Windows PC you will use on the city network. Keep all the files together.
+2. Connect to the city network and double-click Start-APC.cmd.
+3. Paste the full vehicle-position TEST feed URL when prompted, then press Enter.
+   This is saved locally. You will not be prompted on subsequent starts.
+4. Chrome opens the local dashboard. Keep PowerShell open and keep the PC awake.
+5. Press Ctrl+C in PowerShell to stop. Start the same script from the same
+   folder the next day; the Saved history tab will include earlier dates.
+
+Requirements: Windows 10/11, Windows PowerShell 5.1 (included with Windows)
+OR PowerShell 7, and Google Chrome. No Python, protobuf installation,
+database server, public internet connection, or administrator access is needed
+for normal operation. The script compiles its bundled C# source in memory and
+uses Windows' built-in winsqlite3.dll database library.
+
+Start-APC.cmd sets execution policy for its PowerShell process only. If your
+organization blocks scripts or Add-Type, IT must approve this script; it does
+not override organization policy. If downloaded files are blocked, use the
+file's Windows Properties > Unblock, when permitted by your organization.
+
+WHAT IT SAVES
+- Vehicle ID, label, license plate (if supplied)
+- Route ID, trip ID, direction, service date, scheduled trip start time
+- Stop ID, current stop sequence, progress status
+- Occupancy status, whether that field was present, percentage if supplied
+- Vehicle/source time, feed/header time, and local collection time, all in UTC
+- Latitude, longitude, bearing, odometer, speed (CSV: meters/second)
+- Congestion and carriage details, if supplied
+
+The live dashboard shows the latest successful feed state and reports feed age.
+A failed poll keeps those rows visible with a warning. FULL_DATASET responses
+replace the live state; DIFFERENTIAL updates and deletion markers are supported.
+On restart, the current live state starts fresh until the first successful poll.
+Old observations remain available in Saved history regardless of network access.
+
+POLLING AND DUPLICATES
+Default: wait 30 seconds after a poll finishes, then poll again. Each request
+has a 30-second timeout. Requests do not overlap. Failures are retried at the
+same interval. Redirects are disabled; use the final feed endpoint URL.
+
+An observation is deduplicated by its normalized vehicle, trip, stop, occupancy,
+position, other captured fields, and vehicle timestamp. If the vehicle timestamp
+is absent, the header timestamp is used for deduplication. If both are absent,
+only the captured fields distinguish observations. A changed occupancy value at
+the same source time is still saved. Repeated snapshots do not create repeated
+observation rows, including across restarts or collection dates. Each successful
+poll is recorded separately in the database's polls table. Raw snapshots retain
+the original response, including fields not shown by the dashboard.
+
+DATES AND EXPORT
+Choose Saved history, select a collection date (UTC), optionally enter exact
+vehicle/route/trip/stop IDs or choose occupancy, and click Apply filters.
+Historical results show 200 rows per page, newest first. Export saved CSV
+exports ALL saved matches for the selected date and filters, across every page.
+
+The date is when a unique observation was FIRST COLLECTED, in UTC, not the
+vehicle's service date or its original recorded date. An unchanged observation
+first saved yesterday stays under yesterday. CSV provides the service date and
+source timestamps separately. Dashboard times use the browser's local timezone;
+hover over a time for UTC. Live mode ignores the date filter. CSV always exports
+saved observations for the selected UTC date, even when Live vehicles is open.
+
+Feed IDs remain strings in storage. When importing CSV into Excel, mark ID
+columns as Text to preserve leading zeros. Spreadsheet formula-like text values
+are prefixed with an apostrophe in CSV; original values remain in the database.
+
+IMPORTANT FEED MEANINGS
+- occupancy_status is a CATEGORY, not an exact passenger count. This sample
+  does not supply boarding counts, alighting counts, or exact onboard counts.
+- The occupancy menu and dashboard labels use only these seven categories:
+  Empty, Many seats available, Few seats available, Standing room only,
+  Crushed standing room only, Full, and Not accepting passengers.
+  Missing or other feed values display as a dash, never EMPTY.
+  Original feed values remain preserved in local storage and CSV exports.
+- STOPPED_AT means the reported stop. INCOMING_AT and IN_TRANSIT_TO refer to
+  the upcoming stop. Neither is proof the vehicle already served that stop.
+- current_stop_sequence is the stop's order within the trip. Stop names,
+  total stops, trip completion percentage, scheduled arrival comparisons,
+  and elapsed trip time require additional static GTFS/timezone information.
+- Unknown or absent fields are not filled using guesses.
+- The provided sample is protobuf TEXT, although described as JSON. The
+  collector also supports actual binary GTFS-Realtime protobuf and ordinary
+  GTFS-Realtime JSON with snake_case or camelCase property names.
+
+LOCAL FILES (created in the data subfolder)
+settings.json        Saved feed URL and polling interval
+apc-history.sqlite   Persistent observations and successful poll records
+apc-history.sqlite-wal / -shm   Normal SQLite files while running
+raw\YYYY-MM-DD\*.feed.gz       Gzip-compressed responses, one per successful poll
+collector.log        Collection errors (the feed URL is not logged)
+.collector.lock      Prevents two collectors using this data folder at once
+
+The data is local to this Windows folder. A URL containing an access token is
+stored as plain text in settings.json; keep the folder private. The dashboard
+listens on 127.0.0.1 only, uses a new random access path at every start, and has
+no public hosting or external scripts. The feed URL is not displayed in Chrome.
+
+There is no automatic deletion. Monitor free disk space: both the database and
+raw snapshots grow with use. Stop the collector before backing up/copying the
+entire data folder. Do not delete the SQLite -wal file while the app is running.
+No data is collected while the PC is asleep, disconnected, or the script is
+stopped; missed vehicle observations cannot be recovered from a current-state
+feed. Locking the Windows screen is fine if network access stays connected.
+
+POWERSHELL OPTIONS
+Open PowerShell in the extracted folder. With Windows PowerShell, for example:
+
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-APC.ps1
+
+Use pwsh.exe in place of powershell.exe to use PowerShell 7.
+
+Change the saved URL:
+  .\Start-APC.ps1 -FeedUrl 'https://your-city-server/test/vehiclepositions.pb'
+
+Change the saved polling interval (5 to 3600 seconds):
+  .\Start-APC.ps1 -IntervalSeconds 15
+
+Use a different local data folder (reuse that same path on subsequent runs):
+  .\Start-APC.ps1 -DataDirectory 'C:\APC-History'
+
+Specify Chrome if not detected:
+  .\Start-APC.ps1 -ChromePath 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+
+Other optional switches:
+  -NoBrowser              Start collection without opening Chrome
+  -NoRawSnapshots         Do not keep raw snapshots during THIS run
+  -TimeoutSeconds 60      Request timeout for THIS run (5 to 300 seconds)
+  -UseDefaultCredentials  Windows integrated feed authentication for THIS run
+
+Only the URL and polling interval are saved in settings.json. Options affecting
+raw storage, timeout, browser, or credentials must be passed on each run.
+Do not paste a token-bearing URL into a shared shell transcript. The first-run
+prompt avoids putting the URL into command-line history.
+
+TROUBLESHOOTING
+- HTTP 401/403: check the token, city-network access, and feed permissions.
+- HTTP 3xx: enter the final endpoint URL; redirects are intentionally disabled.
+- HTML/login/invalid feed: point to the feed itself, not its web viewer/login page.
+- Network/TLS/proxy error: confirm the URL is accessible on this PC. Chrome and
+  PowerShell may use different proxy/authentication settings. IT may need to
+  approve proxy access or install the city's trusted certificate. Certificate
+  verification stays enabled.
+- Chrome did not launch: copy the printed dashboard URL into Chrome. Its port
+  and random path change each run. The collector continues without the browser.
+- Dashboard unreachable: ensure PowerShell is still open; reopen the current
+  console's URL after a restart. The page warns when the collector is unreachable.
+- History exists but no rows: clear filters, select the correct UTC collection
+  date, and check Saved collection dates below the table.
+- Cannot load winsqlite3.dll/Add-Type: use a supported Windows 10/11 installation
+  and ask IT about execution or native-library restrictions.
+
+VALIDATION
+Optional offline preflight on your Windows PC:
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Test-APC.ps1
+This tests parsing, local SQLite storage, duplicates, filtering, and export
+without touching your real history or accessing the network.
+
+The offline preflight uses synthetic vehicle records. It checks protobuf text,
+binary protobuf and JSON decoding, local SQLite storage, repeated-observation
+deduplication, historical filtering, CSV export and persistence after reopening.
+The Chrome dashboard and polling flow have also been exercised against a local
+simulated feed. City-network access and the Windows installation still require
+verification on the collection PC.
